@@ -1,0 +1,160 @@
+import {
+  encodePayAddressBytes, isValidPayAddressFormat, buildPaymentLink,
+  parsePaymentLink, formatReceipt, SAFETY_CHECKS, safetyScore, safetyVerdict,
+} from "./logic.js";
+
+const $ = (id) => document.getElementById(id);
+const SDK_URL = "https://esm.sh/@anomaorg/anoma-app-sdk@2.0.1";
+let sdk = null;
+let currentAddress = "";
+let addressIsRealSdk = false;
+
+async function loadSdk() {
+  if (sdk) return sdk;
+  $("sdkStatus").textContent = "Loading Anoma Pay SDK and WASM bindings…";
+  const mod = await import(/* @vite-ignore */ SDK_URL);
+  if (typeof mod.initSdk === "function") await mod.initSdk();
+  sdk = mod;
+  return sdk;
+}
+
+// Fallback: format-compatible address from WebCrypto keys. NOT an Anoma
+// keyring — labelled as such in the UI, never for real funds.
+async function fallbackAddress() {
+  const pub = async () => {
+    const pair = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+    const compressed = new Uint8Array(33);
+    compressed[0] = raw[64] % 2 === 0 ? 0x02 : 0x03;
+    compressed.set(raw.slice(1, 33), 1);
+    return compressed;
+  };
+  const commitment = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", crypto.getRandomValues(new Uint8Array(32))));
+  return encodePayAddressBytes({
+    authority: await pub(), discovery: await pub(), encryption: await pub(),
+    nullifierCommitment: commitment,
+  });
+}
+
+$("createBtn").addEventListener("click", async () => {
+  $("createBtn").disabled = true;
+  try {
+    const mod = await loadSdk();
+    const keyring = mod.createUserKeyring();
+    currentAddress = mod.getPayAddressFromKeyring(keyring);
+    addressIsRealSdk = mod.isValidPayAddress(currentAddress);
+    $("sdkStatus").textContent = "Created with the real Anoma Pay SDK (v2.0.1) in your browser.";
+    $("addressSource").textContent = "AnomaPay SDK keyring";
+    $("keyWarning").textContent =
+      "Your keys exist only in this page session. This demo does not store them. Do not receive real funds until key backup and backend settlement are wired up.";
+  } catch (err) {
+    console.warn("SDK load failed, using labelled fallback:", err);
+    currentAddress = await fallbackAddress();
+    addressIsRealSdk = false;
+    $("sdkStatus").textContent = "The Anoma Pay SDK could not load here, so this is a local format-compatible demo address.";
+    $("addressSource").textContent = "Local fallback, demo only";
+    $("keyWarning").textContent =
+      "Warning: fallback address. It matches the pay address format and checksum, but it is not an Anoma keyring. Do not receive real funds on it.";
+  }
+  $("payAddress").textContent = currentAddress;
+  $("addressBox").hidden = false;
+  $("linkBtn").disabled = false;
+  $("createBtn").disabled = false;
+});
+
+async function copyText(text, btn) {
+  await navigator.clipboard.writeText(text);
+  const old = btn.textContent;
+  btn.textContent = "Copied";
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+$("copyAddress").addEventListener("click", (e) => copyText(currentAddress, e.target));
+$("copyLink").addEventListener("click", (e) => copyText($("paymentLink").textContent, e.target));
+$("copyReceipt").addEventListener("click", (e) => copyText($("receiptOut").textContent, e.target));
+
+$("linkBtn").addEventListener("click", async () => {
+  const link = buildPaymentLink(location.href, {
+    address: currentAddress,
+    amount: $("amount").value,
+    token: $("token").value,
+    label: $("label").value,
+  });
+  if (!link) return;
+  $("paymentLink").textContent = link;
+  $("linkBox").hidden = false;
+  try {
+    const QRCode = (await import("https://esm.sh/qrcode@1.5.4")).default;
+    $("qrImg").src = await QRCode.toDataURL(link, { width: 440, margin: 2 });
+    $("qrImg").hidden = false;
+    $("qrStatus").textContent = "QR generated locally in your browser. The address was not sent to any QR service.";
+  } catch {
+    $("qrImg").hidden = true;
+    $("qrStatus").textContent = "QR library could not load. Share the link above instead.";
+  }
+});
+
+function validateForBrand(address) {
+  const formatOk = isValidPayAddressFormat(address);
+  let sdkNote = "";
+  if (sdk && typeof sdk.isValidPayAddress === "function") {
+    // SDK is the authority when loaded; local format check is the offline path.
+    const sdkOk = sdk.isValidPayAddress(address);
+    sdkNote = sdkOk
+      ? " Anoma Pay SDK validation passed."
+      : " Anoma Pay SDK validation FAILED. Do not pay this address.";
+    return { ok: sdkOk, sdkNote };
+  }
+  return { ok: formatOk, sdkNote: " Format and CRC32 checksum verified locally. Load the SDK above for full SDK validation." };
+}
+
+$("brandCheck").addEventListener("click", () => {
+  const address = $("brandInput").value.trim();
+  const { ok, sdkNote } = validateForBrand(address);
+  $("brandResult").textContent = ok
+    ? `Valid pay address.${sdkNote}`
+    : `Invalid pay address. Check for missing characters and ask the creator to resend it.${sdkNote}`;
+  $("brandResult").className = ok ? "status ok" : "status bad";
+  $("brandInstructions").hidden = !ok;
+});
+
+// Prefill brand view when opened from a payment link.
+const incoming = parsePaymentLink(location.search);
+if (incoming) {
+  $("brandInput").value = incoming.address;
+  if (incoming.amount) $("amount").value = incoming.amount;
+  if (incoming.token) $("token").value = incoming.token;
+  if (incoming.label) $("label").value = incoming.label;
+  $("brandCheck").click();
+  document.getElementById("brand").scrollIntoView();
+}
+
+$("receiptBtn").addEventListener("click", () => {
+  const text = formatReceipt({
+    amount: $("amount").value,
+    token: ($("token").value || "USDC").toUpperCase(),
+    brand: $("receiptBrand").value,
+    address: currentAddress,
+    note: $("receiptNote").value,
+  });
+  $("receiptOut").textContent = text;
+  $("receiptOut").hidden = false;
+  $("copyReceipt").hidden = false;
+});
+
+// Safety checklist
+const checksEl = $("checks");
+for (const check of SAFETY_CHECKS) {
+  const label = document.createElement("label");
+  label.className = "check";
+  label.innerHTML = `<input type="checkbox" value="${check.id}"> <span>${check.label}</span> <em>${check.weight} pts</em>`;
+  checksEl.appendChild(label);
+}
+checksEl.addEventListener("change", () => {
+  const checked = [...checksEl.querySelectorAll("input:checked")].map((i) => i.value);
+  const score = safetyScore(checked);
+  $("scoreNum").textContent = score;
+  $("scoreVerdict").textContent = safetyVerdict(score);
+  $("scoreVerdict").className = score >= 80 ? "status ok" : "status bad";
+});
