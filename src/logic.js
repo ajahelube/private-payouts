@@ -84,6 +84,19 @@ export function isValidPayAddressFormat(address) {
   return decodePayAddressBytes(address) !== null;
 }
 
+// Real SDK addresses observed live (2026-12-25) are 184 Base64URL chars =
+// 138 bytes, 3 bytes longer than the 135-byte format above. The SDK is the
+// authority on those; locally we accept the shape so payment links, QR
+// codes and brand view never reject a genuine SDK address. The 135-byte
+// fallback format still gets full CRC32 verification.
+export const SDK_PAY_ADDRESS_BYTE_LENGTH = 138;
+
+export function isPlausiblePayAddress(address) {
+  if (isValidPayAddressFormat(address)) return true;
+  const bytes = base64UrlToBytes(typeof address === "string" ? address.trim() : "");
+  return bytes !== null && bytes.length === SDK_PAY_ADDRESS_BYTE_LENGTH;
+}
+
 export function truncateAddress(address, head = 10, tail = 6) {
   if (typeof address !== "string" || address.length <= head + tail + 1) return address || "";
   return `${address.slice(0, head)}…${address.slice(-tail)}`;
@@ -91,7 +104,7 @@ export function truncateAddress(address, head = 10, tail = 6) {
 
 // --- Payment link encode / decode ---
 export function buildPaymentLink(baseUrl, { address, amount, token = "USDC", label = "" }) {
-  if (!isValidPayAddressFormat(address)) return null;
+  if (!isPlausiblePayAddress(address)) return null;
   const url = new URL(baseUrl);
   url.searchParams.set("pay", address);
   const amt = Number(amount);
@@ -108,10 +121,27 @@ export function parsePaymentLink(search) {
   const amount = Number(params.get("amount"));
   return {
     address,
-    validFormat: isValidPayAddressFormat(address),
+    validFormat: isPlausiblePayAddress(address),
     amount: Number.isFinite(amount) && amount > 0 ? amount : null,
     token: (params.get("token") || "USDC").toUpperCase().slice(0, 10),
     label: (params.get("label") || "").slice(0, 80),
+  };
+}
+
+// --- QR payload ---
+// A payment link with a 184-char SDK address runs ~280 chars. That fits a
+// QR code comfortably at error correction level M with auto version
+// (byte mode capacity is over 1,000 chars at M), but the default level
+// and small render size made dense codes unreliable, so pin M + 512px.
+export function qrOptionsFor(payload) {
+  return {
+    errorCorrectionLevel: "M",
+    width: 512,
+    margin: 2,
+    payloadLength: typeof payload === "string" ? payload.length : 0,
+    // Conservative byte-mode ceiling for level M at max version is 2,331;
+    // flag anything approaching it so the UI can fall back to link only.
+    fitsQr: typeof payload === "string" && payload.length > 0 && payload.length <= 2000,
   };
 }
 

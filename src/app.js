@@ -1,6 +1,7 @@
 import {
-  encodePayAddressBytes, isValidPayAddressFormat, buildPaymentLink,
+  encodePayAddressBytes, isPlausiblePayAddress, buildPaymentLink,
   parsePaymentLink, formatReceipt, SAFETY_CHECKS, safetyScore, safetyVerdict,
+  qrOptionsFor,
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -94,28 +95,59 @@ $("copyLink").addEventListener("click", (e) => copyText($("paymentLink").textCon
 $("copyReceipt").addEventListener("click", (e) => copyText($("receiptOut").textContent, e.target));
 
 $("linkBtn").addEventListener("click", async () => {
-  const link = buildPaymentLink(location.href, {
-    address: currentAddress,
-    amount: $("amount").value,
-    token: $("token").value,
-    label: $("label").value,
-  });
-  if (!link) return;
-  $("paymentLink").textContent = link;
+  // Never fail silently: always show the link box, with either the link
+  // or a plain explanation of what went wrong.
   $("linkBox").hidden = false;
+  let link = null;
+  try {
+    link = buildPaymentLink(location.href, {
+      address: currentAddress,
+      amount: $("amount").value,
+      token: $("token").value,
+      label: $("label").value,
+    });
+  } catch (err) {
+    $("paymentLink").textContent = "";
+    $("qrImg").hidden = true;
+    $("qrStatus").textContent = `Could not build the payment link: ${err && err.message ? err.message : err}`;
+    return;
+  }
+  if (!link) {
+    $("paymentLink").textContent = "";
+    $("qrImg").hidden = true;
+    $("qrStatus").textContent = currentAddress
+      ? "That pay address was not recognised, so no link was made. Create a fresh pay address above and try again."
+      : "Create a pay address first, then make the payment link.";
+    return;
+  }
+  // Link renders first and stays, whatever happens to the QR code.
+  $("paymentLink").textContent = link;
+  const qr = qrOptionsFor(link);
+  if (!qr.fitsQr) {
+    $("qrImg").hidden = true;
+    $("qrStatus").textContent = "This link is too long for a reliable QR code. Share the link above instead.";
+    return;
+  }
+  $("qrStatus").textContent = "Generating QR code locally…";
   try {
     const QRCode = (await import("https://esm.sh/qrcode@1.5.4")).default;
-    $("qrImg").src = await QRCode.toDataURL(link, { width: 440, margin: 2 });
+    $("qrImg").src = await QRCode.toDataURL(link, {
+      errorCorrectionLevel: qr.errorCorrectionLevel,
+      width: qr.width,
+      margin: qr.margin,
+    });
     $("qrImg").hidden = false;
     $("qrStatus").textContent = "QR generated locally in your browser. The address was not sent to any QR service.";
-  } catch {
+  } catch (err) {
+    console.warn("QR generation failed:", err);
     $("qrImg").hidden = true;
-    $("qrStatus").textContent = "QR library could not load. Share the link above instead.";
+    $("qrStatus").textContent =
+      `QR code could not be generated (${err && err.message ? err.message : err}). Share the link above instead.`;
   }
 });
 
 function validateForBrand(address) {
-  const formatOk = isValidPayAddressFormat(address);
+  const formatOk = isPlausiblePayAddress(address);
   let sdkNote = "";
   if (sdk && typeof sdk.isValidPayAddress === "function") {
     // SDK is the authority when loaded; local format check is the offline path.
@@ -125,7 +157,7 @@ function validateForBrand(address) {
       : " Anoma Pay SDK validation FAILED. Do not pay this address.";
     return { ok: sdkOk, sdkNote };
   }
-  return { ok: formatOk, sdkNote: " Format and CRC32 checksum verified locally. Load the SDK above for full SDK validation." };
+  return { ok: formatOk, sdkNote: " Address shape verified locally. Load the SDK above for full SDK validation." };
 }
 
 $("brandCheck").addEventListener("click", () => {
