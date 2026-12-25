@@ -1,0 +1,1 @@
+{"description":"Private Payouts: get paid for brand deals without your whole wallet being public. AnomaPay pay address, payment link, QR, selective disclosure receipt and naira cash-out safety check.","license":"MIT","name":"private-payouts","private":true,"scripts":{"test":"node --test test/logic.test.mjs"},"type":"module","version":"0.1.0"}
