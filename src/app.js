@@ -4,16 +4,33 @@ import {
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
-const SDK_URL = "https://esm.sh/@anomaorg/anoma-app-sdk@2.0.1";
+// jsDelivr +esm, not esm.sh: arm-bindings locates its .wasm relative to
+// import.meta.url (../../generated/web/wasm-bindgen/index_bg.wasm). esm.sh
+// serves the JS from /es2022/, so that path resolves outside the package
+// and 404s. jsDelivr rewrites the base URL to the real package file, so
+// the wasm resolves inside the package and loads (verified 2026-12-25).
+const SDK_URL = "https://cdn.jsdelivr.net/npm/@anomaorg/anoma-app-sdk@2.0.1/+esm";
+const SDK_TIMEOUT_MS = 90000;
 let sdk = null;
 let currentAddress = "";
 let addressIsRealSdk = false;
 
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms)),
+  ]);
+}
+
 async function loadSdk() {
   if (sdk) return sdk;
-  $("sdkStatus").textContent = "Loading Anoma Pay SDK and WASM bindings…";
-  const mod = await import(/* @vite-ignore */ SDK_URL);
-  if (typeof mod.initSdk === "function") await mod.initSdk();
+  $("sdkStatus").textContent = "Loading Anoma Pay SDK…";
+  const mod = await withTimeout(import(/* @vite-ignore */ SDK_URL), SDK_TIMEOUT_MS, "SDK download");
+  $("sdkStatus").textContent = "SDK downloaded. Initialising WASM bindings (large file, first load can take a while)…";
+  if (typeof mod.initSdk === "function") {
+    await withTimeout(mod.initSdk(), SDK_TIMEOUT_MS, "WASM initialisation");
+  }
   sdk = mod;
   return sdk;
 }
@@ -53,7 +70,9 @@ $("createBtn").addEventListener("click", async () => {
     console.warn("SDK load failed, using labelled fallback:", err);
     currentAddress = await fallbackAddress();
     addressIsRealSdk = false;
-    $("sdkStatus").textContent = "The Anoma Pay SDK could not load here, so this is a local format-compatible demo address.";
+    const detail = err && err.message ? err.message : String(err);
+    $("sdkStatus").textContent =
+      `The Anoma Pay SDK could not load here, so this is a local format-compatible demo address. Error: ${detail}`;
     $("addressSource").textContent = "Local fallback, demo only";
     $("keyWarning").textContent =
       "Warning: fallback address. It matches the pay address format and checksum, but it is not an Anoma keyring. Do not receive real funds on it.";
