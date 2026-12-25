@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   crc32, encodePayAddressBytes, decodePayAddressBytes, isValidPayAddressFormat,
   buildPaymentLink, parsePaymentLink, formatReceipt, truncateAddress,
-  safetyScore, safetyVerdict, SAFETY_CHECKS,
+  safetyScore, safetyVerdict, SAFETY_CHECKS, bytesToBase64Url,
+  isPlausiblePayAddress, qrOptionsFor,
 } from "../src/logic.js";
 
 const fill = (n, v) => new Uint8Array(n).fill(v);
@@ -62,4 +63,29 @@ test("safety checklist scoring and threshold", () => {
   assert.equal(safetyScore(["address", "memo", "quote"]), 70);
   assert.match(safetyVerdict(70), /Do not send yet/);
   assert.match(safetyVerdict(85), /Safe to send/);
+});
+
+test("184-char SDK address builds a payment link and QR payload", () => {
+  // Real SDK addresses observed live are 184 Base64URL chars (138 bytes),
+  // longer than the 135-byte fallback format. Regression: buildPaymentLink
+  // used to reject them and the UI failed silently.
+  const sdkAddress = bytesToBase64Url(fill(138, 7));
+  assert.equal(sdkAddress.length, 184);
+  assert.equal(isValidPayAddressFormat(sdkAddress), false);
+  assert.ok(isPlausiblePayAddress(sdkAddress));
+  const link = buildPaymentLink("https://ajahelube.github.io/private-payouts/", {
+    address: sdkAddress, amount: 250, token: "USDC", label: "January brand deal",
+  });
+  assert.ok(link, "link must be built for a real SDK address");
+  const parsed = parsePaymentLink(new URL(link).search);
+  assert.equal(parsed.address, sdkAddress);
+  assert.equal(parsed.amount, 250);
+  assert.equal(parsed.label, "January brand deal");
+  assert.equal(parsed.validFormat, true);
+  const qr = qrOptionsFor(link);
+  assert.equal(qr.errorCorrectionLevel, "M");
+  assert.ok(qr.fitsQr);
+  assert.ok(qr.payloadLength > 250 && qr.payloadLength < 400);
+  assert.equal(qrOptionsFor("x".repeat(3000)).fitsQr, false);
+  assert.equal(isPlausiblePayAddress("junk"), false);
 });
