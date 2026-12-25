@@ -24,7 +24,7 @@ npm test
 
 ## AnomaPay integration
 
-- SDK: `@anomaorg/anoma-app-sdk` **2.0.1** (verified on npm, published 2026-11-25), loaded in the browser as an ES module from a pinned CDN URL.
+- SDK: `@anomaorg/anoma-app-sdk` **2.0.1** (verified on npm, published 2026-11-25), loaded in the browser as an ES module from jsDelivr (`+esm`). esm.sh does not work for this package: `@anomaorg/arm-bindings` locates its `.wasm` relative to `import.meta.url`, and esm.sh's `/es2022/` path makes that resolve outside the package (404). jsDelivr rewrites the base URL to the real package file, so the wasm loads. The SDK README documents the same class of failure under Vite dev pre-bundling.
 - On "Create my private pay address" the app calls `initSdk()` (initialises the `@anomaorg/arm-bindings` WASM), then `createUserKeyring()`, `getPayAddressFromKeyring(keyring)` and `isValidPayAddress(address)` from the SDK.
 - Pay address format per SDK docs: authority + discovery + encryption public keys (33 bytes each) + nullifier key commitment (32 bytes) + CRC32 checksum (4 bytes) = 135 bytes, Base64URL encoded.
 - Brand view validates pasted addresses at format/checksum level locally and, once the SDK is loaded, with the SDK's `isValidPayAddress`.
