@@ -3,26 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Private Payouts — get paid without your whole wallet being public</title>
-<meta name="description" content="Nigerian creators share a private AnomaPay pay address with brands instead of their main wallet. Payment link, QR, selective disclosure receipt and naira cash-out safety check.">
+<title>Private Payouts · private payments for Nigerian traders, creators and ajo groups</title>
+<meta name="description" content="Market sellers, creators and ajo groups in Nigeria share a private AnomaPay pay address instead of their main wallet. Payment link, QR, proof of one payment and a naira cash out safety check. Built with the AnomaPay SDK.">
 <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
 <header>
-  <div class="logo">◐</div>
+  <div class="logo" aria-hidden="true">◐</div>
   <h1>Private Payouts</h1>
-  <p class="tagline">Get paid for brand deals without your whole wallet being public.</p>
-  <p class="sub">Share a private pay address with brands instead of your main wallet. They pay you. They do not get a window into every deal, balance and cash-out you have ever made.</p>
+  <p class="tagline" id="modeHeadline">Sell well. Keep your business private.</p>
+  <p class="sub" id="modeStory">Mama Nkechi sells fabric. When a customer pays her normal wallet, they can follow it and guess her sales, her suppliers and her profit. A private pay address lets her collect and pay without showing her whole business.</p>
+  <p class="helper" id="modeHelper">Customer go pay you. Dem no go see your whole business.</p>
+  <p class="badge">Built with the AnomaPay SDK · <code>@anomaorg/anoma-app-sdk</code> v2.0.1</p>
 </header>
 
 <main>
+  <section id="mode" aria-labelledby="modeHeading">
+    <h2 id="modeHeading">Who is this for?</h2>
+    <p>Pick one. The words and examples will change to fit your work. The private payment underneath stays the same.</p>
+    <div class="modeGrid" role="group" aria-label="Choose how you will use Private Payouts">
+      <button type="button" class="modeBtn" data-mode="market" aria-pressed="true">
+        <strong>Market seller</strong><span>Shop, stall or online seller</span>
+      </button>
+      <button type="button" class="modeBtn" data-mode="creator" aria-pressed="false">
+        <strong>Creator</strong><span>Brand deals and paid posts</span>
+      </button>
+      <button type="button" class="modeBtn" data-mode="ajo" aria-pressed="false">
+        <strong>Ajo group</strong><span>Ajo and esusu savings</span>
+      </button>
+    </div>
+  </section>
+
   <section id="create">
-    <h2>1 · Your private pay address</h2>
-    <p>Generated in your browser with the Anoma Pay SDK. Keys never leave this page and are never transmitted or stored by us.</p>
+    <h2 id="createHeading">1 · Your private pay address</h2>
+    <p>Created in your browser with the AnomaPay SDK. Your keys never leave this page. We do not send them anywhere and we do not store them.</p>
     <button id="createBtn">Create my private pay address</button>
-    <p id="sdkStatus" class="status">SDK not loaded yet. It loads when you tap create (the WASM bindings are large, so give it a moment).</p>
+    <p id="sdkStatus" class="status">SDK not loaded yet. It loads when you tap create. The file is large, so give it a moment.</p>
     <div id="addressBox" hidden>
-      <label>Your pay address (share this with brands)</label>
+      <label id="shareLabel" for="payAddress">Your pay address. Share this with customers, or use it when you pay a supplier.</label>
       <code id="payAddress" class="address"></code>
       <div class="row">
         <button id="copyAddress" class="ghost">Copy address</button>
@@ -33,11 +51,13 @@
   </section>
 
   <section id="link">
-    <h2>2 · Payment link + QR for the brand</h2>
+    <h2 id="linkHeading">2 · Payment link + QR</h2>
+    <p id="linkHelper">Make one link for one payment. Agree the naira value first, then collect the USDC amount you both agreed. This page does not set any exchange rate.</p>
+    <div id="examples" class="examples" aria-label="Example payments. Tap one to fill the form."></div>
     <div class="grid">
-      <label>Amount <input id="amount" type="number" min="0" step="any" value="250"></label>
+      <label>Amount <input id="amount" type="number" min="0" step="any" value="45" inputmode="decimal"></label>
       <label>Token <input id="token" type="text" value="USDC" maxlength="10"></label>
-      <label>Label <input id="label" type="text" placeholder="January brand deal" maxlength="80"></label>
+      <label>What is it for? <input id="label" type="text" placeholder="What is this payment for?" maxlength="80"></label>
     </div>
     <button id="linkBtn" disabled>Make payment link + QR</button>
     <div id="linkBox" hidden>
@@ -49,19 +69,15 @@
   </section>
 
   <section id="brand">
-    <h2>3 · Brand view: check before you pay</h2>
-    <p>Paste a creator's pay address or open their payment link. We validate the address format and checksum before you send anything.</p>
+    <h2 id="payerHeading">3 · Check before you pay</h2>
+    <p id="payerHelper">Customer or supplier, paste the pay address here first. We check the address is correct before any money moves.</p>
+    <label for="brandInput">Pay address</label>
     <textarea id="brandInput" rows="3" placeholder="Paste pay address here"></textarea>
-    <button id="brandCheck">Validate address</button>
-    <p id="brandResult" class="status"></p>
+    <button id="brandCheck">Check this address</button>
+    <p id="brandResult" class="status" role="status"></p>
     <div id="brandInstructions" hidden>
-      <ol>
-        <li>Open your AnomaPay compatible wallet or app.</li>
-        <li>Choose send to pay address and paste the address exactly. Compare the first and last 6 characters.</li>
-        <li>Enter the amount from the link. Confirm the token and network before sending.</li>
-        <li>Send the creator the transaction reference. They can issue a receipt that reveals only this payment.</li>
-      </ol>
-      <p class="warn">Settlement note: shielded transfer execution runs through the AnomaPay backend and indexer. This page validates and packages the payment request. It does not move funds itself.</p>
+      <ol id="payerSteps"></ol>
+      <p class="warn">Honest note: the shielded transfer itself runs through the AnomaPay backend and indexer. This page checks the address and packages the payment request. It does not move funds itself.</p>
     </div>
   </section>
 
@@ -69,58 +85,62 @@
     <h2>What is hidden, what is not</h2>
     <div class="two">
       <div class="card good">
-        <h3>Hidden from the brand</h3>
-        <ul>
-          <li>Your main wallet address and balance</li>
-          <li>Your other brand deals and rates</li>
-          <li>Your cash-out history and bank trail</li>
-          <li>Who else has paid you</li>
-        </ul>
+        <h3 id="hiddenTitle">Hidden from customers and suppliers</h3>
+        <ul id="hiddenList"></ul>
       </div>
       <div class="card">
         <h3>Not hidden</h3>
-        <ul>
-          <li>The amount this brand agreed to pay you</li>
-          <li>Anything you choose to put on a receipt</li>
-          <li>Records you must keep for tax or contracts</li>
-          <li>What you post publicly about the deal</li>
-        </ul>
+        <ul id="notHiddenList"></ul>
       </div>
     </div>
-    <p>Privacy here means selective disclosure. You reveal one payment when you need to, for records or proof, without handing over your whole financial life.</p>
+    <p>Privacy here means you choose what to show. Show one payment when you need proof, for a loan, a dispute or your records. You do not hand over your whole money life.</p>
   </section>
 
   <section id="receipt">
-    <h2>4 · Selective disclosure receipt</h2>
+    <h2 id="receiptHeading">4 · Proof of one payment</h2>
+    <p id="receiptHelper">Need proof for a loan or a dispute? Show this one payment only. Your other sales and suppliers stay private.</p>
     <div class="grid">
-      <label>Brand <input id="receiptBrand" type="text" placeholder="Acme Nigeria" maxlength="60"></label>
-      <label>Note <input id="receiptNote" type="text" placeholder="January campaign" maxlength="80"></label>
+      <label><span id="receiptPartyLabel">Customer or supplier</span> <input id="receiptBrand" type="text" placeholder="Name of customer or supplier" maxlength="60"></label>
+      <label>Note <input id="receiptNote" type="text" placeholder="Fabric order, this week" maxlength="80"></label>
     </div>
-    <button id="receiptBtn">Generate receipt</button>
+    <button id="receiptBtn">Make receipt</button>
     <pre id="receiptOut" hidden></pre>
     <div class="row"><button id="copyReceipt" class="ghost" hidden>Copy receipt</button></div>
   </section>
 
   <section id="safety">
-    <h2>5 · Naira cash-out safety check</h2>
-    <p>Getting paid privately is half the job. Cashing out to naira is where money leaks. Run this before every send.</p>
+    <h2>5 · Naira cash out safety check</h2>
+    <p id="safetyHelper">Collecting privately is half the work. Cashing out to naira is where money can leak. Run this check before every send.</p>
     <div id="checks"></div>
     <p class="score"><span id="scoreNum">0</span>/100</p>
     <p id="scoreVerdict" class="status">Do not send yet. Finish the heavy checks first.</p>
+    <p class="helper">No rush am. Check well before you send.</p>
+  </section>
+
+  <section id="sdk">
+    <h2>How the AnomaPay SDK is used</h2>
+    <p>This page is built with the AnomaPay SDK, the real <code>@anomaorg/anoma-app-sdk</code> v2.0.1, loaded in your browser. Four SDK functions do the private payment work:</p>
+    <ul class="sdkList">
+      <li><code>initSdk()</code> starts the SDK and its secure maths engine in your browser.</li>
+      <li><code>createUserKeyring()</code> creates your private keys, here on your phone or computer only.</li>
+      <li><code>getPayAddressFromKeyring()</code> turns those keys into the pay address you can safely share.</li>
+      <li><code>isValidPayAddress()</code> checks that a pay address is real and correct before anyone pays it.</li>
+    </ul>
+    <p>Everything else on this page, the link, QR code, receipt and safety check, is simple packaging around that SDK core.</p>
   </section>
 
   <section id="scope">
     <h2>Honest scope</h2>
     <ul>
-      <li>Pay address creation and validation use the real <code>@anomaorg/anoma-app-sdk</code> in your browser when it loads.</li>
-      <li>If the SDK cannot load, the app says so and any locally generated address is format compatible only. Do not receive real funds on a fallback address.</li>
+      <li>Pay address creation and checking use the real <code>@anomaorg/anoma-app-sdk</code> in your browser when it loads.</li>
+      <li>If the SDK cannot load, the app says so clearly. Any address made locally then is a demo that only matches the format. Do not receive real funds on a fallback address.</li>
       <li>Shielded mint and transfer settlement needs the AnomaPay backend and indexer. This app does not fake settlement and never moves funds.</li>
-      <li>Keys are generated locally, never transmitted, and not stored by this page. If you lose them, nobody can recover them for you.</li>
+      <li>Keys are made locally, never sent anywhere, and not stored by this page. They live only in this page session. If you lose them, nobody can recover them for you.</li>
     </ul>
   </section>
 </main>
 
-<footer>Private Payouts · built for the BNB Chain Privacy Hackathon, AnomaPay track · for Nigerian creators getting paid onchain</footer>
+<footer>Private Payouts · built with the AnomaPay SDK for the BNB Chain Privacy Hackathon, AnomaPay track · for Nigerian traders, creators and ajo groups getting paid onchain</footer>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

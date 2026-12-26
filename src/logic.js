@@ -102,8 +102,155 @@ export function truncateAddress(address, head = 10, tail = 6) {
   return `${address.slice(0, head)}…${address.slice(-tail)}`;
 }
 
+// --- Mode presets: market seller / creator / ajo group ---
+// One private payment flow, three everyday Nigerian uses. Presets only
+// change words, examples and defaults. The SDK flow underneath is identical.
+export const MODE_IDS = ["market", "creator", "ajo"];
+
+export function isValidMode(id) {
+  return MODE_IDS.includes(id);
+}
+
+export const MODE_PRESETS = {
+  market: {
+    id: "market",
+    tabLabel: "Market seller",
+    tabSub: "Shop, stall or online seller",
+    headline: "Sell well. Keep your business private.",
+    story: "Mama Nkechi sells fabric. When a customer pays her normal wallet, they can follow it and guess her sales, her suppliers and her profit. When she pays a supplier, other suppliers can see what she paid. A private pay address lets her collect and pay without showing her whole business.",
+    helper: "Customer go pay you. Dem no go see your whole business.",
+    createHeading: "1 \u00b7 Your private pay address",
+    shareLabel: "Your pay address. Share this with customers, or use it when you pay a supplier.",
+    linkHeading: "2 \u00b7 Payment link + QR",
+    linkHelper: "Make one link for one payment. Agree the naira value first, then collect the USDC amount you both agreed. This page does not set any exchange rate.",
+    amount: 45,
+    token: "USDC",
+    label: "Customer payment for fabric order",
+    labelPlaceholder: "What is this payment for?",
+    examples: [
+      { title: "Customer payment", amount: 45, label: "Customer payment for fabric order", note: "45 USDC from a customer. Agree the naira value before you send the link." },
+      { title: "Pay supplier", amount: 180, label: "Pay supplier for new fabric stock", note: "180 USDC to your supplier. Your other suppliers do not need to see this price." },
+    ],
+    payerHeading: "3 \u00b7 Check before you pay",
+    payerHelper: "Customer or supplier, paste the pay address here first. We check the address is correct before any money moves.",
+    payerName: "customer",
+    recipientName: "seller",
+    receiptHeading: "4 \u00b7 Proof of one payment",
+    receiptHelper: "Need proof for a loan or a dispute? Show this one payment only. Your other sales and suppliers stay private.",
+    receiptPartyLabel: "Customer or supplier",
+    receiptPartyPlaceholder: "Name of customer or supplier",
+    receiptNotePlaceholder: "Fabric order, this week",
+    hiddenTitle: "Hidden from customers and suppliers",
+    hidden: [
+      "Your main wallet and balance",
+      "What you pay each supplier, and your profit margin",
+      "Your other customers and daily sales",
+      "How and where you cash out to naira",
+    ],
+    notHidden: [
+      "The amount this one person agreed with you",
+      "Anything you choose to put on a receipt",
+      "Records you must keep for tax or a loan",
+      "What you post publicly about your shop",
+    ],
+    safetyHelper: "Collecting privately is half the work. Cashing out to naira is where money can leak. Run this check before every send.",
+  },
+  creator: {
+    id: "creator",
+    tabLabel: "Creator",
+    tabSub: "Brand deals and paid posts",
+    headline: "Get paid for brand deals in private.",
+    story: "A brand pays your normal wallet and can then see every other deal, your rates and your balance. A private pay address lets each brand pay you without a window into the rest of your work.",
+    helper: "Brand go pay you. Dem no need see every other deal.",
+    createHeading: "1 \u00b7 Your private pay address",
+    shareLabel: "Your pay address. Share this with the brand, not your main wallet.",
+    linkHeading: "2 \u00b7 Payment link + QR for the brand",
+    linkHelper: "Make one link for one deal. The brand sees the amount for this deal only.",
+    amount: 250,
+    token: "USDC",
+    label: "January brand deal",
+    labelPlaceholder: "What is this payment for?",
+    examples: [
+      { title: "Brand deal", amount: 250, label: "January brand deal", note: "250 USDC for a January brand deal." },
+      { title: "Paid post", amount: 80, label: "Paid post this week", note: "80 USDC for one paid post." },
+    ],
+    payerHeading: "3 \u00b7 Brand view: check before you pay",
+    payerHelper: "Brand team, paste the creator pay address here first. We check the address is correct before any money moves.",
+    payerName: "brand",
+    recipientName: "creator",
+    receiptHeading: "4 \u00b7 Proof of one payment",
+    receiptHelper: "Prove this one deal for your records or tax. Your other deals and rates stay private.",
+    receiptPartyLabel: "Brand",
+    receiptPartyPlaceholder: "Brand name",
+    receiptNotePlaceholder: "January campaign",
+    hiddenTitle: "Hidden from the brand",
+    hidden: [
+      "Your main wallet and balance",
+      "Your other brand deals and rates",
+      "Your cash out history and bank trail",
+      "Who else has paid you",
+    ],
+    notHidden: [
+      "The amount this brand agreed to pay you",
+      "Anything you choose to put on a receipt",
+      "Records you must keep for tax or contracts",
+      "What you post publicly about the deal",
+    ],
+    safetyHelper: "Getting paid privately is half the work. Cashing out to naira is where money can leak. Run this check before every send.",
+  },
+  ajo: {
+    id: "ajo",
+    tabLabel: "Ajo group",
+    tabSub: "Ajo and esusu savings",
+    headline: "Ajo contributions, private and clear.",
+    story: "In many ajo and esusu groups, every contribution is public, so everyone can guess who is struggling and who just collected a big payout. A private contribution link keeps each member payment private, while the receipt still proves who paid.",
+    helper: "Ajo money na trust money. Make contribution private, make record clear.",
+    createHeading: "1 \u00b7 Your group private pay address",
+    shareLabel: "Group pay address. Share this with members for contributions.",
+    linkHeading: "2 \u00b7 Ajo contribution link + QR",
+    linkHelper: "Make one link for this round. Every member pays the same agreed amount, in private. Agree the naira value first if your group thinks in naira.",
+    amount: 20,
+    token: "USDC",
+    label: "Weekly ajo contribution",
+    labelPlaceholder: "Which round is this?",
+    examples: [
+      { title: "Weekly contribution", amount: 20, label: "Weekly ajo contribution", note: "20 USDC weekly ajo contribution from each member." },
+      { title: "Monthly contribution", amount: 50, label: "Monthly ajo contribution", note: "50 USDC monthly ajo contribution from each member." },
+    ],
+    payerHeading: "3 \u00b7 Member view: check before you pay",
+    payerHelper: "Member, paste the group pay address here first. We check the address is correct before any money moves.",
+    payerName: "member",
+    recipientName: "group",
+    receiptHeading: "4 \u00b7 Proof of one contribution",
+    receiptHelper: "Each member can prove their own contribution for the group record, without showing their other money.",
+    receiptPartyLabel: "Member",
+    receiptPartyPlaceholder: "Member name",
+    receiptNotePlaceholder: "Week 4 contribution",
+    hiddenTitle: "Hidden from other members",
+    hidden: [
+      "Each member main wallet and balance",
+      "Who has paid early or late, unless they share a receipt",
+      "What a member does with their payout",
+      "How a member cashes out to naira",
+    ],
+    notHidden: [
+      "The contribution amount the group agreed",
+      "Any receipt a member chooses to share with the group",
+      "The group record the organiser must keep",
+      "Anything the group agrees to make public",
+    ],
+    safetyHelper: "Collecting contributions privately is half the work. Cashing out a payout to naira is where money can leak. Run this check before every send.",
+  },
+};
+
+export const DEFAULT_MODE = "market";
+
+export function getModePreset(id) {
+  return MODE_PRESETS[isValidMode(id) ? id : DEFAULT_MODE];
+}
+
 // --- Payment link encode / decode ---
-export function buildPaymentLink(baseUrl, { address, amount, token = "USDC", label = "" }) {
+export function buildPaymentLink(baseUrl, { address, amount, token = "USDC", label = "", mode = "" }) {
   if (!isPlausiblePayAddress(address)) return null;
   const url = new URL(baseUrl);
   url.searchParams.set("pay", address);
@@ -111,6 +258,7 @@ export function buildPaymentLink(baseUrl, { address, amount, token = "USDC", lab
   if (Number.isFinite(amt) && amt > 0) url.searchParams.set("amount", String(amt));
   if (token) url.searchParams.set("token", String(token).toUpperCase().slice(0, 10));
   if (label) url.searchParams.set("label", String(label).slice(0, 80));
+  if (isValidMode(mode)) url.searchParams.set("mode", mode);
   return url.toString();
 }
 
@@ -125,6 +273,7 @@ export function parsePaymentLink(search) {
     amount: Number.isFinite(amount) && amount > 0 ? amount : null,
     token: (params.get("token") || "USDC").toUpperCase().slice(0, 10),
     label: (params.get("label") || "").slice(0, 80),
+    mode: isValidMode(params.get("mode")) ? params.get("mode") : null,
   };
 }
 
@@ -146,13 +295,13 @@ export function qrOptionsFor(payload) {
 }
 
 // --- Selective disclosure receipt ---
-export function formatReceipt({ amount, token = "USDC", brand = "", address = "", date = new Date(), note = "" }) {
+export function formatReceipt({ amount, token = "USDC", brand = "", address = "", date = new Date(), note = "", partyLabel = "From" }) {
   const amt = Number(amount);
   const lines = [
     "PRIVATE PAYOUTS RECEIPT",
     `Date: ${date.toISOString().slice(0, 10)}`,
   ];
-  if (brand) lines.push(`From: ${brand}`);
+  if (brand) lines.push(`${partyLabel}: ${brand}`);
   if (Number.isFinite(amt) && amt > 0) lines.push(`Amount: ${amt.toLocaleString("en-US")} ${token}`);
   if (address) lines.push(`Pay address: ${truncateAddress(address)}`);
   if (note) lines.push(`Note: ${note}`);

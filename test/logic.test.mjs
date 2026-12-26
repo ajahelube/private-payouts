@@ -5,6 +5,7 @@ import {
   buildPaymentLink, parsePaymentLink, formatReceipt, truncateAddress,
   safetyScore, safetyVerdict, SAFETY_CHECKS, bytesToBase64Url,
   isPlausiblePayAddress, qrOptionsFor,
+  MODE_IDS, DEFAULT_MODE, getModePreset, isValidMode,
 } from "../src/logic.js";
 
 const fill = (n, v) => new Uint8Array(n).fill(v);
@@ -88,4 +89,67 @@ test("184-char SDK address builds a payment link and QR payload", () => {
   assert.ok(qr.payloadLength > 250 && qr.payloadLength < 400);
   assert.equal(qrOptionsFor("x".repeat(3000)).fitsQr, false);
   assert.equal(isPlausiblePayAddress("junk"), false);
+});
+
+test("mode presets cover market, creator and ajo with plain defaults", () => {
+  assert.deepEqual(MODE_IDS, ["market", "creator", "ajo"]);
+  for (const id of MODE_IDS) {
+    const m = getModePreset(id);
+    assert.equal(m.id, id);
+    assert.ok(m.amount > 0);
+    assert.equal(m.token, "USDC");
+    assert.ok(m.label.length > 0);
+    assert.ok(m.helper.length > 0, "pidgin helper line present");
+    assert.ok(m.examples.length >= 2);
+    assert.ok(m.hidden.length >= 3 && m.notHidden.length >= 3);
+    for (const ex of m.examples) assert.ok(ex.amount > 0 && ex.label.length > 0);
+  }
+  assert.equal(DEFAULT_MODE, "market");
+  assert.equal(getModePreset("nonsense").id, "market", "unknown mode falls back safely");
+  assert.equal(isValidMode("ajo"), true);
+  assert.equal(isValidMode(""), false);
+  assert.equal(isValidMode(null), false);
+});
+
+test("market preset has customer payment and supplier examples with naira context", () => {
+  const m = getModePreset("market");
+  const titles = m.examples.map((e) => e.title);
+  assert.ok(titles.includes("Customer payment"));
+  assert.ok(titles.includes("Pay supplier"));
+  assert.match(m.story, /Mama Nkechi/);
+  assert.match(m.linkHelper, /naira/i);
+  assert.ok(m.examples.every((e) => /USDC/.test(e.note)));
+});
+
+test("ajo and creator presets match the promised examples", () => {
+  const ajo = getModePreset("ajo");
+  assert.equal(ajo.amount, 20);
+  assert.match(ajo.label, /ajo contribution/i);
+  assert.equal(ajo.examples[0].amount, 20);
+  const creator = getModePreset("creator");
+  assert.equal(creator.amount, 250);
+  assert.equal(creator.label, "January brand deal");
+});
+
+test("payment link carries the mode and old links still parse", () => {
+  const addr = sampleAddress();
+  const link = buildPaymentLink("https://example.com/app/", {
+    address: addr, amount: 20, token: "USDC", label: "Weekly ajo contribution", mode: "ajo",
+  });
+  const parsed = parsePaymentLink(new URL(link).search);
+  assert.equal(parsed.mode, "ajo");
+  assert.equal(parsed.amount, 20);
+  const old = parsePaymentLink(new URL(buildPaymentLink("https://example.com/app/", { address: addr, amount: 5 })).search);
+  assert.equal(old.mode, null);
+  const bad = parsePaymentLink(`?pay=${addr}&mode=hacked`);
+  assert.equal(bad.mode, null);
+});
+
+test("receipt party label follows the mode", () => {
+  const text = formatReceipt({
+    amount: 20, token: "USDC", brand: "Adaeze", partyLabel: getModePreset("ajo").receiptPartyLabel,
+    date: new Date("2027-01-10T00:00:00Z"),
+  });
+  assert.match(text, /Member: Adaeze/);
+  assert.match(text, /20 USDC/);
 });
