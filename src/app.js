@@ -1,7 +1,7 @@
 import {
   encodePayAddressBytes, isPlausiblePayAddress, buildPaymentLink,
   parsePaymentLink, formatReceipt, SAFETY_CHECKS, safetyScore, safetyVerdict,
-  qrOptionsFor,
+  qrOptionsFor, getModePreset, DEFAULT_MODE,
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +15,72 @@ const SDK_TIMEOUT_MS = 90000;
 let sdk = null;
 let currentAddress = "";
 let addressIsRealSdk = false;
+let currentMode = DEFAULT_MODE;
+const preset = () => getModePreset(currentMode);
+
+// Mode switch: words, examples and defaults change. The SDK flow does not.
+function applyMode(id) {
+  const m = getModePreset(id);
+  currentMode = m.id;
+  for (const btn of document.querySelectorAll(".modeBtn")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.mode === m.id));
+  }
+  $("modeHeadline").textContent = m.headline;
+  $("modeStory").textContent = m.story;
+  $("modeHelper").textContent = m.helper;
+  $("createHeading").textContent = m.createHeading;
+  $("shareLabel").textContent = m.shareLabel;
+  $("linkHeading").textContent = m.linkHeading;
+  $("linkHelper").textContent = m.linkHelper;
+  $("amount").value = m.amount;
+  $("token").value = m.token;
+  $("label").value = m.label;
+  $("label").placeholder = m.labelPlaceholder;
+  $("payerHeading").textContent = m.payerHeading;
+  $("payerHelper").textContent = m.payerHelper;
+  $("receiptHeading").textContent = m.receiptHeading;
+  $("receiptHelper").textContent = m.receiptHelper;
+  $("receiptPartyLabel").textContent = m.receiptPartyLabel;
+  $("receiptBrand").placeholder = m.receiptPartyPlaceholder;
+  $("receiptNote").placeholder = m.receiptNotePlaceholder;
+  $("hiddenTitle").textContent = m.hiddenTitle;
+  $("safetyHelper").textContent = m.safetyHelper;
+  const fillList = (el, items) => {
+    el.replaceChildren(...items.map((text) => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      return li;
+    }));
+  };
+  fillList($("hiddenList"), m.hidden);
+  fillList($("notHiddenList"), m.notHidden);
+  fillList($("payerSteps"), [
+    "Open your AnomaPay compatible wallet or app.",
+    `Choose send to pay address and paste the ${m.recipientName} address exactly. Compare the first and last 6 characters.`,
+    "Enter the amount from the link. Confirm the token and network before sending.",
+    `Send the ${m.recipientName} the transaction reference. They can share a receipt that shows only this payment.`,
+  ]);
+  const examplesEl = $("examples");
+  examplesEl.replaceChildren(...m.examples.map((ex) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "exampleBtn";
+    const title = document.createElement("strong");
+    title.textContent = `${ex.title} · ${ex.amount} ${m.token}`;
+    const note = document.createElement("span");
+    note.textContent = ex.note;
+    btn.append(title, note);
+    btn.addEventListener("click", () => {
+      $("amount").value = ex.amount;
+      $("token").value = m.token;
+      $("label").value = ex.label;
+    });
+    return btn;
+  }));
+}
+for (const btn of document.querySelectorAll(".modeBtn")) {
+  btn.addEventListener("click", () => applyMode(btn.dataset.mode));
+}
 
 function withTimeout(promise, ms, label) {
   return Promise.race([
@@ -26,7 +92,7 @@ function withTimeout(promise, ms, label) {
 
 async function loadSdk() {
   if (sdk) return sdk;
-  $("sdkStatus").textContent = "Loading Anoma Pay SDK…";
+  $("sdkStatus").textContent = "Loading AnomaPay SDK…";
   const mod = await withTimeout(import(/* @vite-ignore */ SDK_URL), SDK_TIMEOUT_MS, "SDK download");
   $("sdkStatus").textContent = "SDK downloaded. Initialising WASM bindings (large file, first load can take a while)…";
   if (typeof mod.initSdk === "function") {
@@ -63,7 +129,7 @@ $("createBtn").addEventListener("click", async () => {
     const keyring = mod.createUserKeyring();
     currentAddress = mod.getPayAddressFromKeyring(keyring);
     addressIsRealSdk = mod.isValidPayAddress(currentAddress);
-    $("sdkStatus").textContent = "Created with the real Anoma Pay SDK (v2.0.1) in your browser.";
+    $("sdkStatus").textContent = "Created with the real AnomaPay SDK (v2.0.1) in your browser.";
     $("addressSource").textContent = "AnomaPay SDK keyring";
     $("keyWarning").textContent =
       "Your keys exist only in this page session. This demo does not store them. Do not receive real funds until key backup and backend settlement are wired up.";
@@ -73,7 +139,7 @@ $("createBtn").addEventListener("click", async () => {
     addressIsRealSdk = false;
     const detail = err && err.message ? err.message : String(err);
     $("sdkStatus").textContent =
-      `The Anoma Pay SDK could not load here, so this is a local format-compatible demo address. Error: ${detail}`;
+      `The AnomaPay SDK could not load here, so this is a local format-compatible demo address. Error: ${detail}`;
     $("addressSource").textContent = "Local fallback, demo only";
     $("keyWarning").textContent =
       "Warning: fallback address. It matches the pay address format and checksum, but it is not an Anoma keyring. Do not receive real funds on it.";
@@ -105,6 +171,7 @@ $("linkBtn").addEventListener("click", async () => {
       amount: $("amount").value,
       token: $("token").value,
       label: $("label").value,
+      mode: currentMode,
     });
   } catch (err) {
     $("paymentLink").textContent = "";
@@ -153,8 +220,8 @@ function validateForBrand(address) {
     // SDK is the authority when loaded; local format check is the offline path.
     const sdkOk = sdk.isValidPayAddress(address);
     sdkNote = sdkOk
-      ? " Anoma Pay SDK validation passed."
-      : " Anoma Pay SDK validation FAILED. Do not pay this address.";
+      ? " AnomaPay SDK validation passed."
+      : " AnomaPay SDK validation FAILED. Do not pay this address.";
     return { ok: sdkOk, sdkNote };
   }
   return { ok: formatOk, sdkNote: " Address shape verified locally. Load the SDK above for full SDK validation." };
@@ -165,13 +232,14 @@ $("brandCheck").addEventListener("click", () => {
   const { ok, sdkNote } = validateForBrand(address);
   $("brandResult").textContent = ok
     ? `Valid pay address.${sdkNote}`
-    : `Invalid pay address. Check for missing characters and ask the creator to resend it.${sdkNote}`;
+    : `Invalid pay address. Check for missing characters and ask the ${preset().recipientName} to resend it.${sdkNote}`;
   $("brandResult").className = ok ? "status ok" : "status bad";
   $("brandInstructions").hidden = !ok;
 });
 
 // Prefill brand view when opened from a payment link.
 const incoming = parsePaymentLink(location.search);
+applyMode(incoming && incoming.mode ? incoming.mode : DEFAULT_MODE);
 if (incoming) {
   $("brandInput").value = incoming.address;
   if (incoming.amount) $("amount").value = incoming.amount;
@@ -188,6 +256,7 @@ $("receiptBtn").addEventListener("click", () => {
     brand: $("receiptBrand").value,
     address: currentAddress,
     note: $("receiptNote").value,
+    partyLabel: preset().receiptPartyLabel,
   });
   $("receiptOut").textContent = text;
   $("receiptOut").hidden = false;
